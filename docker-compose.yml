@@ -1,0 +1,203 @@
+x-microservice-dev: &microservice-dev
+  environment:
+    CI: 'true'
+  entrypoint: ['/bin/sh', '/app/docker/entrypoint-dev.sh']
+  volumes:
+    - .:/app
+    - node_modules_shared:/app/node_modules
+    - pnpm_store:/pnpm-store
+
+services:
+  # ── Infrastructure ──────────────────────────────────────────────────────────
+  postgres:
+    image: postgres:17-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    ports:
+      - '5432:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - microservices
+
+  mongodb:
+    image: mongo:8.0-noble
+    container_name: mongodb
+    ports:
+      - '27017:27017'
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ['CMD', 'mongosh', '--eval', "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - microservices
+
+  loki:
+    image: grafana/loki:3
+    container_name: loki
+    ports:
+      - '3100:3100'
+    volumes:
+      - loki_data:/loki
+    networks:
+      - microservices
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    ports:
+      - '3300:3000'
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./docker/grafana/provisioning:/etc/grafana/provisioning
+    depends_on:
+      - loki
+    networks:
+      - microservices
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - microservices
+
+  # ── Microservices ───────────────────────────────────────────────────────────
+  auth:
+    <<: *microservice-dev
+    container_name: auth
+    build:
+      context: .
+      dockerfile: apps/auth/Dockerfile
+      target: develop
+    command: ['pnpm', 'nest', 'start', 'auth', '--watch']
+    env_file: apps/auth/.env.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - microservices
+
+  back-office:
+    <<: *microservice-dev
+    container_name: back-office
+    build:
+      context: .
+      dockerfile: apps/back-office/Dockerfile
+      target: develop
+    command: ['pnpm', 'nest', 'start', 'back-office', '--watch']
+    env_file: apps/back-office/.env.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - microservices
+
+  crm:
+    <<: *microservice-dev
+    container_name: crm
+    build:
+      context: .
+      dockerfile: apps/crm/Dockerfile
+      target: develop
+    command: ['pnpm', 'nest', 'start', 'crm', '--watch']
+    env_file: apps/crm/.env.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - microservices
+
+  payment:
+    <<: *microservice-dev
+    container_name: payment
+    build:
+      context: .
+      dockerfile: apps/payment/Dockerfile
+      target: develop
+    command: ['pnpm', 'nest', 'start', 'payment', '--watch']
+    env_file: apps/payment/.env.local
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - microservices
+
+  notification:
+    <<: *microservice-dev
+    container_name: notification
+    build:
+      context: .
+      dockerfile: apps/notification/Dockerfile
+      target: develop
+    command: ['pnpm', 'nest', 'start', 'notification', '--watch']
+    env_file: apps/notification/.env.local
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    networks:
+      - microservices
+
+  api-gateway:
+    <<: *microservice-dev
+    container_name: api-gateway
+    build:
+      context: .
+      dockerfile: apps/api-gateway/Dockerfile
+      target: develop
+    command: ['pnpm', 'nest', 'start', 'api-gateway', '--watch']
+    ports:
+      - '3000:3000'
+    env_file: apps/api-gateway/.env.local
+    depends_on:
+      redis:
+        condition: service_healthy
+      auth:
+        condition: service_started
+      back-office:
+        condition: service_started
+      crm:
+        condition: service_started
+      payment:
+        condition: service_started
+      notification:
+        condition: service_started
+    networks:
+      - microservices
+
+volumes:
+  postgres_data:
+  mongodb_data:
+  redis_data:
+  loki_data:
+  grafana_data:
+  pnpm_store:
+  node_modules_shared:
+
+networks:
+  microservices:
+    driver: bridge

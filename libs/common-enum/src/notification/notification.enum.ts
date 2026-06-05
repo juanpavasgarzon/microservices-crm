@@ -1,0 +1,11 @@
+export enum NotificationStatus {
+  PENDING = 'PENDING',
+  SENT = 'SENT',
+  FAILED = 'FAILED',
+}
+
+export enum NotificationType {
+  VERIFICATION_EMAIL = 'VERIFICATION_EMAIL',
+  WELCOME_EMAIL = 'WELCOME_EMAIL',
+  INVITATION_EMAIL = 'INVITATION_EMAIL',
+}

@@ -1,0 +1,36 @@
+{
+  "ts-node": {
+    "require": ["tsconfig-paths/register"]
+  },
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "declaration": true,
+    "removeComments": true,
+    "emitDecoratorMetadata": true,
+    "experimentalDecorators": true,
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "target": "ES2021",
+    "sourceMap": true,
+    "outDir": "./dist",
+    "baseUrl": "./",
+    "incremental": true,
+    "skipLibCheck": true,
+    "strictNullChecks": false,
+    "noImplicitAny": false,
+    "strictBindCallApply": false,
+    "forceConsistentCasingInFileNames": false,
+    "noFallthroughCasesInSwitch": false,
+    "paths": {
+      "@libs/common-core": ["libs/common-core/src"],
+      "@libs/common-core/*": ["libs/common-core/src/*"],
+      "@libs/common-dto": ["libs/common-dto/src"],
+      "@libs/common-dto/*": ["libs/common-dto/src/*"],
+      "@libs/common-enum": ["libs/common-enum/src"],
+      "@libs/common-enum/*": ["libs/common-enum/src/*"],
+      "@libs/common-response": ["libs/common-response/src"],
+      "@libs/common-response/*": ["libs/common-response/src/*"]
+    }
+  }
+}
